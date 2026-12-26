@@ -1,0 +1,53 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>oob 댄스</title><link rel="manifest" href="/manifest.json">
+<style>
+:root{color-scheme:light dark;--bg:#f6f3fa;--card:#fff;--ink:#22172e;--sub:#6b5f7a;--hi:#5b2a86}
+@media(prefers-color-scheme:dark){:root{--bg:#17111f;--card:#251c31;--ink:#f1ecf7;--sub:#b3a8c2;--hi:#d3a6ff}}
+*{box-sizing:border-box}body{margin:0 auto;max-width:520px;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,sans-serif;padding:12px 14px 90px}
+header{display:flex;justify-content:space-between;align-items:center}h1{font-size:1.3rem;color:var(--hi)}
+select,input,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--hi);border-radius:8px;padding:8px}
+.card{background:var(--card);border-radius:12px;padding:12px 14px;margin:10px 0}.sub{color:var(--sub)}.card a{color:var(--hi);margin-right:14px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:center;background:var(--card);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;max-width:104px;border:0;padding:14px 0}nav button[aria-current]{color:var(--hi);font-weight:700}
+.subnav{display:flex;gap:6px;margin:8px 0}.subnav button{flex:1;padding:8px 2px}.subnav [aria-current]{background:var(--hi);color:var(--bg)}
+#bpm{font-size:3rem;text-align:center}input[type=range]{width:100%}
+</style></head><body>
+<header><h1>oob 댄스</h1><select id="region" aria-label="관심 지역"></select></header><p id="note" class="sub"></p><main id="view"></main>
+<nav id="nav"></nav>
+<script>
+const $=s=>document.querySelector(s),TABS=['홈','찾기','일정','구인·양도','연습'];
+const el=(t,text,cls)=>{const e=document.createElement(t);e.textContent=text||'';if(cls)e.className=cls;return e};
+const store={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
+const SUBS=[['academy','댄스학원'],['hall','댄스장'],['club','클럽·동호회'],['shop','댄스용품']];
+let kind='academy',tab='홈',data={},timer,ctx,run=0;
+'전국 서울 부산 대구 인천 광주 대전 울산 세종 경기 강원 충북 충남 전북 전남 경북 경남 제주'.split(' ').forEach(r=>$('#region').add(new Option(r)));
+$('#region').value=store.get('region')||'전국';
+$('#region').onchange=()=>{store.set('region',$('#region').value);draw()};
+const mine=l=>(l||[]).filter(x=>$('#region').value==='전국'||!x.region||x.region==='지난일정'||x.region.includes($('#region').value));
+function card(x){const c=el('article','','card');c.append(el('b',x.title),el('div',[x.region,x.weekly||x.event_date+(x.event_end?' ~ '+x.event_end:''),x.category].filter(Boolean).join(' · '),'sub'),el('div',x.address,'sub'));
+ const link=(t,h)=>{const a=el('a',t);a.href=h;c.append(a)};
+ if(x.phone)link('전화','tel:'+x.phone.replace(/[^\d+]/g,''));
+ if(x.address)link('지도 보기','https://map.naver.com/p/search/'+encodeURIComponent(x.address.split(' (')[0]));
+ if(/^https?:/.test(x.homepage||''))link('홈페이지',x.homepage);
+ if(/^https?:/.test(x.url||''))link('원문',x.url);return c}
+function list(title,items){const v=$('#view');v.append(el('h2',title),...(items.length?items.map(card):[el('p','등록된 정보가 없습니다.','sub')]))}
+function stop(){clearInterval(timer);timer=0}
+function practice(){const v=$('#view'),n=el('div','100 BPM');n.id='bpm';const r=el('input');r.type='range';r.min=40;r.max=220;r.value=100;const b=el('button','메트로놈 시작');
+ const beep=()=>{const o=ctx.createOscillator(),g=ctx.createGain();o.connect(g);g.connect(ctx.destination);g.gain.value=.2;o.start();o.stop(ctx.currentTime+.05)};
+ const start=()=>{stop();ctx=ctx||new AudioContext();ctx.resume();beep();timer=setInterval(beep,60000/r.value);b.textContent='멈추기'};
+ b.onclick=()=>{if(timer){stop();b.textContent='메트로놈 시작'}else start()};
+ r.oninput=()=>{n.textContent=r.value+' BPM';if(timer)start()};v.append(el('h2','연습'),n,r,b)}
+function draw(){stop();$('#view').replaceChildren();
+ const today=new Date().toLocaleDateString('sv-SE'),soon=l=>mine(l).filter(x=>!x.event_date||(x.event_end||x.event_date)>=today).sort((a,b)=>(a.event_date||'9').localeCompare(b.event_date||'9'));
+ if(tab==='홈'){list('다가오는 파티',soon(data.party).slice(0,3));list('다가오는 대회',soon(data.contest).slice(0,3))}
+ else if(tab==='찾기'){const sub=el('div','','subnav'),q=el('input'),info=el('p','','sub'),box=el('div'),more=el('button','더 보기');let max=50;
+  SUBS.forEach(([k,n])=>{const c=el('button',n);if(k===kind)c.setAttribute('aria-current','true');c.onclick=()=>{kind=k;draw()};sub.append(c)});
+  q.placeholder='상호·주소 검색';q.setAttribute('aria-label','검색');q.style.width='100%';
+  const show=()=>{const l=mine(data[kind]).filter(x=>(x.title+x.address).toLowerCase().includes(q.value.toLowerCase()));info.textContent=l.length+'곳';box.replaceChildren(...l.slice(0,max).map(card));more.hidden=l.length<=max};
+  q.oninput=()=>{max=50;show()};more.onclick=()=>{max+=50;show()};show();$('#view').append(sub,q,info,box,more)}
+ else if(tab==='일정'){list('파티 일정',soon(data.party));list('대회 일정',soon(data.contest))}
+ else if(tab==='연습')practice();else{list('파트너·구인구직',mine(data.job));const a=el('a','oob.kr에서 글쓰기');a.href='https://oob.kr/ds/bbs/board.php?bo_table=job';$('#view').append(a)}
+ [...$('#nav').children].forEach(b=>b.textContent===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'))}
+TABS.forEach(t=>{const b=el('button',t);b.onclick=()=>{tab=t;draw()};$('#nav').append(b)});
+async function load(){for(const t of ['party','contest','academy','hall','club','shop','job']){try{const d=await(await fetch('/api/list?type='+t)).json();data[t]=d.items;if(d.sample)$('#note').textContent='지금 보이는 정보는 가상의 샘플입니다.';if(d.error)$('#note').textContent=d.error}catch{$('#note').textContent='연결을 확인해 주세요.'}}draw()}
+draw();load();
+</script></body></html>
