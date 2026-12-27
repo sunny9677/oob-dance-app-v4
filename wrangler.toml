@@ -7,5 +7,5 @@ directory = "./public"
 
 [vars]
 # oob.kr에 app_api.php를 올린 뒤 입력: https://oob.kr/app_api.php
-OOB_API = ""
+OOB_API = "https://oob.kr/ds/app_api.php"
 # 예: OOB_API = "https://oob.kr/ds/app_api.php"
